@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'dart:async';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/theme/app_theme.dart';
 import 'otp_verification_screen.dart';
@@ -24,15 +25,6 @@ class _LoginScreenState extends State<LoginScreen> {
   final _departmentController = TextEditingController();
 
   String? _selectedUniversity;
-
-  final List<String> _universities = [
-    'İstanbul Teknik Üniversitesi (İTÜ)',
-    'Boğaziçi Üniversitesi',
-    'Yıldız Teknik Üniversitesi (YTÜ)',
-    'Orta Doğu Teknik Üniversitesi (ODTÜ)',
-    'Hacettepe Üniversitesi',
-    'Diğer', //all universities added from supabase uni_name table
-  ];
 
   @override
   void dispose() {
@@ -250,24 +242,27 @@ class _LoginScreenState extends State<LoginScreen> {
 
                 // University Dropdown (Registration Only)
                 if (!_isLogin)
-                  DropdownButtonFormField<String>(
-                    decoration: const InputDecoration(
-                      labelText: "Üniversite Seçin",
-                      prefixIcon: Icon(Icons.account_balance_outlined),
+                  // University Selection (Registration Only)
+                  if (!_isLogin)
+                    GestureDetector(
+                      onTap: _showUniversitySelectionModal,
+                      child: AbsorbPointer(
+                        child: TextFormField(
+                          key: ValueKey(
+                            _selectedUniversity,
+                          ), // Force rebuild to show changes
+                          initialValue: _selectedUniversity,
+                          decoration: const InputDecoration(
+                            labelText: "Üniversite Seçin",
+                            prefixIcon: Icon(Icons.account_balance_outlined),
+                            suffixIcon: Icon(Icons.arrow_drop_down),
+                          ),
+                          validator: (val) => _selectedUniversity == null
+                              ? "Lütfen üniversitenizi seçin"
+                              : null,
+                        ),
+                      ),
                     ),
-                    isExpanded: true, // Fix for overflow
-                    value: _selectedUniversity,
-                    items: _universities.map((uni) {
-                      return DropdownMenuItem(
-                        value: uni,
-                        child: Text(uni, overflow: TextOverflow.ellipsis),
-                      );
-                    }).toList(),
-                    onChanged: (val) =>
-                        setState(() => _selectedUniversity = val),
-                    validator: (val) =>
-                        val == null ? "Lütfen üniversitenizi seçin" : null,
-                  ),
 
                 if (!_isLogin) const SizedBox(height: 24),
 
@@ -314,5 +309,178 @@ class _LoginScreenState extends State<LoginScreen> {
       ),
     );
   }
+
+  void _showUniversitySelectionModal() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) => const _UniversitySearchModal(),
+    ).then((selected) {
+      if (selected != null && selected is String) {
+        setState(() {
+          _selectedUniversity = selected;
+        });
+      }
+    });
+  }
 }
-//Supabase oAuth2.0 login and register correction code problem = code 40251
+
+class _UniversitySearchModal extends StatefulWidget {
+  const _UniversitySearchModal();
+
+  @override
+  State<_UniversitySearchModal> createState() => _UniversitySearchModalState();
+}
+
+class _UniversitySearchModalState extends State<_UniversitySearchModal> {
+  final TextEditingController _searchController = TextEditingController();
+  List<String> _results = [];
+  bool _isLoading = false;
+  Timer? _debounce;
+
+  @override
+  void initState() {
+    super.initState();
+    _searchUniversities(''); // Initial fetch
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    _debounce?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _searchUniversities(String query) async {
+    setState(() => _isLoading = true);
+    try {
+      // If query is empty, fetch top 20 or default list
+      // If query exists, ilike search
+      var queryBuilder = Supabase.instance.client
+          .from('universities')
+          .select('name');
+
+      if (query.isNotEmpty) {
+        queryBuilder = queryBuilder.ilike('name', '%$query%');
+      }
+
+      final response = await queryBuilder
+          .limit(50)
+          .order('name', ascending: true);
+
+      final List<String> names = (response as List)
+          .map((e) => e['name'] as String)
+          .toList();
+
+      if (mounted) {
+        setState(() {
+          _results = names;
+          _isLoading = false;
+        });
+      }
+    } catch (e) {
+      debugPrint('Error searching key: $e');
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  void _onSearchChanged(String query) {
+    if (_debounce?.isActive ?? false) _debounce!.cancel();
+    _debounce = Timer(const Duration(milliseconds: 300), () {
+      _searchUniversities(query);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: MediaQuery.of(context).size.height * 0.85,
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.only(
+          topLeft: Radius.circular(24),
+          topRight: Radius.circular(24),
+        ),
+      ),
+      child: Column(
+        children: [
+          // Handle Bar
+          const SizedBox(height: 12),
+          Container(
+            width: 40,
+            height: 4,
+            decoration: BoxDecoration(
+              color: Colors.grey.shade300,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+          const SizedBox(height: 24),
+
+          // Title & Cancel
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text(
+                  "Üniversiteni Seç",
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.close),
+                  onPressed: () => Navigator.pop(context),
+                ),
+              ],
+            ),
+          ),
+
+          // Search Bar
+          Padding(
+            padding: const EdgeInsets.all(24),
+            child: TextField(
+              controller: _searchController,
+              onChanged: _onSearchChanged,
+              decoration: InputDecoration(
+                prefixIcon: const Icon(Icons.search),
+                hintText: "Üniversite ara...",
+                filled: true,
+                fillColor: Colors.grey.shade100,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide.none,
+                ),
+              ),
+            ),
+          ),
+
+          // List
+          Expanded(
+            child: _isLoading
+                ? const Center(child: CircularProgressIndicator())
+                : _results.isEmpty
+                ? Center(
+                    child: Text(
+                      "Sonuç bulunamadı.",
+                      style: TextStyle(color: Colors.grey.shade600),
+                    ),
+                  )
+                : ListView.separated(
+                    itemCount: _results.length,
+                    separatorBuilder: (_, __) => const Divider(height: 1),
+                    itemBuilder: (context, index) {
+                      final uni = _results[index];
+                      return ListTile(
+                        title: Text(uni),
+                        onTap: () {
+                          Navigator.pop(context, uni);
+                        },
+                      );
+                    },
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+}

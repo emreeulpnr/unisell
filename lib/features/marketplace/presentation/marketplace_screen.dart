@@ -4,6 +4,7 @@ import '../../../../core/theme/app_theme.dart';
 import 'widgets/product_card.dart';
 import 'note_detail_screen.dart';
 import '../domain/product_model.dart';
+import '../../payment/presentation/screens/buyer_orders_screen.dart';
 
 class MarketplaceScreen extends StatefulWidget {
   const MarketplaceScreen({super.key});
@@ -38,6 +39,13 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
   }
 
   void _onCategorySelected(String category) {
+    if (category == "Siparişlerim") {
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (context) => const BuyerOrdersScreen()),
+      );
+      return;
+    }
     setState(() {
       _selectedCategory = category;
     });
@@ -90,6 +98,10 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
                 padding: EdgeInsets.zero,
                 children: [
                   _buildDrawerItem("Tümü", Icons.apps),
+                  _buildDrawerItem(
+                    "Siparişlerim",
+                    Icons.shopping_bag_outlined,
+                  ), // Added
                   _buildDrawerItem("Ders Notları", Icons.description),
                   _buildDrawerItem("Ders Kitapları", Icons.menu_book),
                   _buildDrawerItem("Elektronik", Icons.devices),

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../domain/product_model.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../chat/presentation/chat_screen.dart';
+import '../../payment/presentation/screens/payment_screen.dart';
 
 class NoteDetailScreen extends StatelessWidget {
   final Product product;
@@ -196,33 +197,60 @@ class NoteDetailScreen extends StatelessWidget {
           ),
         ],
       ),
-      floatingActionButton: SizedBox(
-        width: MediaQuery.of(context).size.width - 48,
-        height: 56,
-        child: FloatingActionButton(
-          onPressed: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (context) => ChatScreen(
-                  sellerName: product.sellerName ?? "Öğrenci Satıcı",
-                ),
+      floatingActionButton: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24),
+        child: Row(
+          children: [
+            FloatingActionButton(
+              heroTag: 'chat_btn',
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => ChatScreen(
+                      sellerName: product.sellerName ?? "Öğrenci Satıcı",
+                    ),
+                  ),
+                );
+              },
+              backgroundColor: Colors.white,
+              foregroundColor: AppTheme.primaryColor,
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+                side: const BorderSide(color: AppTheme.primaryColor),
               ),
-            );
-          },
-          backgroundColor: AppTheme.primaryColor,
-          elevation: 0,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: const Text(
-            "Satıcı ile İletişime Geç",
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
+              child: const Icon(Icons.chat_bubble_outline),
             ),
-          ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: FloatingActionButton.extended(
+                heroTag: 'buy_btn',
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => PaymentScreen(product: product),
+                    ),
+                  );
+                },
+                backgroundColor: AppTheme.primaryColor,
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                label: const Text(
+                  "Güvenli Satın Al",
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                icon: const Icon(Icons.shield_outlined, color: Colors.white),
+              ),
+            ),
+          ],
         ),
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
